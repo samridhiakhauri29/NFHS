@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bihar NFHS Dashboard — NFHS-6 vs NFHS-5</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f5f3;
+    --surface: #ffffff;
+    --surface2: #f9f9f7;
+    --border: rgba(0,0,0,0.09);
+    --text: #0b0b0b;
+    --text2: #52514e;
+    --text3: #898781;
+    --blue: #185FA5;
+    --blue-lt: #E6F1FB;
+    --N5: #378ADD;
+    --N6: #1D9E75;
+    --urb: #4a3aa7;
+    --rur: #eda100;
+    --grid: #e1e0d9;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 28px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo { width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(135deg,#185FA5,#1D9E75); display: flex; align-items: center; justify-content: center; }
+  .logo svg { width: 20px; height: 20px; fill: #fff; }
+  .header-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .header-sub { font-size: 12px; color: var(--text3); margin-top: 1px; }
+  .badge { background: var(--blue-lt); color: var(--blue); font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+
+  /* KPI ROW */
+  .kpi-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; padding: 20px 28px 0; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .kpi-label { font-size: 11px; color: var(--text3); margin-bottom: 8px; line-height: 1.4; }
+  .kpi-val { font-size: 26px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; }
+  .kpi-delta { font-size: 11px; margin-top: 4px; font-weight: 500; }
+  .up { color: #1D9E75; } .dn { color: #c0392b; }
+
+  /* TABS */
+  .tabs-bar { display: flex; gap: 0; padding: 18px 28px 0; border-bottom: 1px solid var(--border); margin-top: 18px; overflow-x: auto; }
+  .tab { font-size: 13px; padding: 9px 16px; cursor: pointer; color: var(--text3); border: none; background: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font-weight: 500; transition: color .15s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+  /* CONTENT */
+  .content { padding: 20px 28px 40px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .panel-title { font-size: 13px; color: var(--text3); font-weight: 500; margin-bottom: 14px; }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .chart-sub { font-size: 11px; color: var(--text3); margin-top: 2px; margin-bottom: 12px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; }
+  .legend span { font-size: 11px; color: var(--text2); display: flex; align-items: center; gap: 5px; }
+  .ld { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+
+  /* FOOTER */
+  .footer { text-align: center; font-size: 11px; color: var(--text3); padding: 20px 28px 30px; border-top: 1px solid var(--border); background: var(--surface); margin-top: 10px; }
+
+  @media(max-width:768px){
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+    .charts-grid { grid-template-columns: 1fr; }
+    .chart-card.full { grid-column: auto; }
+    .header { padding: 12px 16px; }
+    .content { padding: 14px 16px 30px; }
+    .kpi-row { padding: 14px 16px 0; }
+    .tabs-bar { padding: 14px 16px 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 3h2v-2h2v2h2v2h-2v2h-2v-2h-2v-2z"/></svg>
+    </div>
+    <div>
+      <div class="header-title">Bihar Health Dashboard</div>
+      <div class="header-sub">National Family Health Survey · NFHS-6 (2023-24) vs NFHS-5 (2019-21)</div>
+    </div>
+  </div>
+  <span class="badge">101 indicators</span>
+</header>
+
+<div class="kpi-row">
+  <div class="kpi">
+    <div class="kpi-label">Child stunting (under 5)</div>
+    <div class="kpi-val">35.6%</div>
+    <div class="kpi-delta up">↓ 7.3pp from NFHS-5</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Institutional births</div>
+    <div class="kpi-val">81.1%</div>
+    <div class="kpi-delta up">↑ 4.9pp from NFHS-5</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Full vaccination (12-23m)</div>
+    <div class="kpi-val">77.3%</div>
+    <div class="kpi-delta up">↑ 6.3pp from NFHS-5</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Women with bank account</div>
+    <div class="kpi-val">90.9%</div>
+    <div class="kpi-delta up">↑ 14.2pp from NFHS-5</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Total fertility rate</div>
+    <div class="kpi-val">2.7</div>
+    <div class="kpi-delta up">↓ 0.3 from NFHS-5</div>
+  </div>
+</div>
+
+<div class="tabs-bar">
+  <button class="tab active" onclick="switchTab('child',this)">Child health</button>
+  <button class="tab" onclick="switchTab('maternal',this)">Maternal care</button>
+  <button class="tab" onclick="switchTab('nutrition',this)">Nutrition</button>
+  <button class="tab" onclick="switchTab('women',this)">Women's empowerment</button>
+  <button class="tab" onclick="switchTab('household',this)">Household</button>
+  <button class="tab" onclick="switchTab('ncd',this)">NCDs</button>
+</div>
+
+<div class="content">
+
+  <!-- CHILD HEALTH -->
+  <div id="panel-child" class="panel active">
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-title">Child malnutrition — NFHS-5 vs NFHS-6 (Bihar, children under 5)</div>
+        <div class="chart-sub">Percentage (%)</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5 (2019-21)</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6 (2023-24)</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c1"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Vaccination coverage (age 12-23 months)</div>
+        <div class="chart-sub">Percentage (%)</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c2"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Urban vs rural — child nutrition (NFHS-6)</div>
+        <div class="chart-sub">Children under 5 (%)</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#4a3aa7"></span>Urban</span>
+          <span><span class="ld" style="background:#eda100"></span>Rural</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c3"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Child feeding practices — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">Percentage (%)</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c4"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MATERNAL CARE -->
+  <div id="panel-maternal" class="panel">
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-title">Antenatal & delivery care — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% of mothers / births</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:240px"><canvas id="c5"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Urban vs rural — antenatal care (NFHS-6)</div>
+        <div class="chart-sub">% mothers</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#4a3aa7"></span>Urban</span>
+          <span><span class="ld" style="background:#eda100"></span>Rural</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c6"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Caesarean section rates — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% births by facility type</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c7"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NUTRITION -->
+  <div id="panel-nutrition" class="panel">
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-title">Adult BMI status — NFHS-5 vs NFHS-6 (age 15-49)</div>
+        <div class="chart-sub">Percentage (%)</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c8"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Blood sugar elevated — urban vs rural (age 15+, NFHS-6)</div>
+        <div class="chart-sub">% high / very high / on medicine</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#4a3aa7"></span>Urban</span>
+          <span><span class="ld" style="background:#eda100"></span>Rural</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c9"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Hypertension — urban vs rural (age 15+, NFHS-6)</div>
+        <div class="chart-sub">% elevated or on medicine</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#4a3aa7"></span>Urban</span>
+          <span><span class="ld" style="background:#eda100"></span>Rural</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c10"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WOMEN -->
+  <div id="panel-women" class="panel">
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-title">Women's empowerment indicators — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% women age 15-49</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:240px"><canvas id="c11"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Spousal violence — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% ever-married women 18-49</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c12"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Child marriage — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% married before legal age</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c13"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOUSEHOLD -->
+  <div id="panel-household" class="panel">
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-title">Household amenities — NFHS-5 vs NFHS-6 (Bihar)</div>
+        <div class="chart-sub">% households / population</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c14"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Education — urban vs rural (NFHS-6)</div>
+        <div class="chart-sub">% with 10+ years schooling, age 15-49</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#4a3aa7"></span>Urban</span>
+          <span><span class="ld" style="background:#eda100"></span>Rural</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c15"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Internet use — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% ever used internet, age 15-49</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c16"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NCDs -->
+  <div id="panel-ncd" class="panel">
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-title">Tobacco use — NFHS-5 vs NFHS-6 (age 15+)</div>
+        <div class="chart-sub">% using any tobacco</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:200px"><canvas id="c17"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Blood sugar trend — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% high/very high/on medicine (age 15+)</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c18"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Hypertension trend — NFHS-5 vs NFHS-6</div>
+        <div class="chart-sub">% elevated or on medicine (age 15+)</div>
+        <div class="legend">
+          <span><span class="ld" style="background:#378ADD"></span>NFHS-5</span>
+          <span><span class="ld" style="background:#1D9E75"></span>NFHS-6</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="c19"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  Source: National Family Health Survey (NFHS) — Bihar Key Indicators · NFHS-6 (2023-24) &amp; NFHS-5 (2019-21) · Ministry of Health &amp; Family Welfare, Government of India
+</footer>
+
+<script>
+const N5='#378ADD', N6='#1D9E75', URB='#4a3aa7', RUR='#eda100';
+const charts = {};
+
+function baseOpts() {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y.toFixed(1) + '%' } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#898781', font: { size: 10 } }, border: { color: '#c3c2b7' } },
+      y: { beginAtZero: true, grid: { color: '#e1e0d9', lineWidth: 0.5 }, ticks: { color: '#898781', font: { size: 10 }, callback: v => v + '%' }, border: { display: false } }
+    }
+  };
+}
+
+function mkBar(id, labels, d1, d2, c1, c2) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+  const cv = document.getElementById(id);
+  if (!cv) return;
+  const opts = baseOpts();
+  const datasets = [{ data: d1, backgroundColor: c1 + 'cc', hoverBackgroundColor: c1, borderRadius: 4, borderSkipped: false, barThickness: 18 }];
+  if (d2) datasets.push({ data: d2, backgroundColor: c2 + 'cc', hoverBackgroundColor: c2, borderRadius: 4, borderSkipped: false, barThickness: 18 });
+  charts[id] = new Chart(cv, { type: 'bar', data: { labels, datasets }, options: opts });
+}
+
+const inited = {};
+function initCharts(tab) {
+  if (inited[tab]) return;
+  inited[tab] = true;
+  if (tab === 'child') {
+    mkBar('c1', ['Stunted', 'Wasted', 'Severely wasted', 'Underweight', 'Overweight'],
+      [42.9, 22.9, 8.8, 41, 2.4], [35.6, 19, 4.7, 35.7, 0.8], N5, N6);
+    mkBar('c2', ['Full vacc.', 'BCG', 'Polio 3d', 'Pentavalent', 'Measles MCV1'],
+      [71, 95.5, 75.5, 85.2, 85.7], [77.3, 95.3, 79.3, 87.6, 89.9], N5, N6);
+    mkBar('c3', ['Stunted', 'Wasted', 'Sev. wasted', 'Underweight'],
+      [32.7, 16.2, 2.7, 27.3], [35.8, 19.3, 5, 36.5], URB, RUR);
+    mkBar('c4', ['BF within 1hr', 'Excl. BF <6m', 'BF <6m curr.', 'Solid food 6-8m', 'Adequate diet 6-23m'],
+      [31.1, 58.9, 94.9, 39, 10.8], [51.9, 62.5, 96.9, 53, 11.9], N5, N6);
+  } else if (tab === 'maternal') {
+    mkBar('c5', ['1st trim. ANC', 'Any ANC', '4+ ANC', 'Inst. birth', 'Skilled attendant', 'Postnatal care'],
+      [52.9, 81.6, 25.2, 76.2, 78.9, 57.3], [63.9, 94, 37.6, 81.1, 84, 69.9], N5, N6);
+    mkBar('c6', ['1st trim. ANC', 'Any ANC', '4+ ANC', 'Postnatal care'],
+      [68.6, 96.5, 48.2, 78.5], [63.4, 93.8, 36.4, 69], URB, RUR);
+    mkBar('c7', ['Overall CS', 'Private facility CS', 'Public facility CS'],
+      [9.7, 39.6, 3.6], [13.2, 49.3, 2.7], N5, N6);
+  } else if (tab === 'nutrition') {
+    mkBar('c8', ['Women underweight', 'Men underweight', 'Women overweight', 'Men overweight'],
+      [25.6, 21.6, 16, 14.7], [26.3, 24.5, 19.8, 19.4], N5, N6);
+    mkBar('c9', ['Women', 'Men'], [17, 18.5], [12.6, 17.1], URB, RUR);
+    mkBar('c10', ['Women', 'Men'], [16.2, 19], [13.8, 17.6], URB, RUR);
+  } else if (tab === 'women') {
+    mkBar('c11', ['Bank account', 'Mobile phone', 'Internet use', 'Menstrual hygiene', 'Paid cash work'],
+      [76.7, 51.4, 20.6, 59.2, 12.6], [90.9, 62.8, 58.4, 63, 16.5], N5, N6);
+    mkBar('c12', ['Spousal violence', 'Violence in pregnancy'], [40.1, 2.8], [36.1, 5.4], N5, N6);
+    mkBar('c13', ['Women married <18', 'Men married <21'], [40.8, 30.5], [34.6, 29.6], N5, N6);
+  } else if (tab === 'household') {
+    mkBar('c14', ['Electricity', 'Clean water', 'Bank account', 'Health insurance', 'Iodized salt'],
+      [96.3, 99.2, 95.5, 17.4, 93.3], [98.5, 99.8, 98.5, 21.1, 93], N5, N6);
+    mkBar('c15', ['Women', 'Men'], [51.9, 51.3], [30.6, 44.6], URB, RUR);
+    mkBar('c16', ['Women', 'Men'], [20.6, 35.4], [58.4, 78.1], N5, N6);
+  } else if (tab === 'ncd') {
+    mkBar('c17', ['Women', 'Men'], [5, 48.9], [4, 45.8], N5, N6);
+    mkBar('c18', ['Women', 'Men'], [12.7, 16.2], [13.1, 17.3], N5, N6);
+    mkBar('c19', ['Women', 'Men'], [15.9, 18.4], [14.1, 17.8], N5, N6);
+  }
+}
+
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + id).classList.add('active');
+  setTimeout(() => initCharts(id), 50);
+}
+
+initCharts('child');
+</script>
+</body>
+</html>
